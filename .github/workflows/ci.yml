@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check the content script syntax
+        run: node --check extension/content-scripts/content.js
+      - name: Validate the manifest and referenced files
+        run: |
+          node -e '
+            const fs = require("fs");
+            const m = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
+            if (m.manifest_version !== 3) throw new Error("manifest_version must be 3");
+            const files = [...Object.values(m.icons || {}), ...m.content_scripts.flatMap(c => c.js)];
+            for (const f of files) if (!fs.existsSync("extension/" + f)) throw new Error("missing file: " + f);
+            console.log("manifest OK,", files.length, "referenced files found");
+          '
